@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import type { PlanResult } from "@/app/agents/types";
+import { TripOrchestrator, todayISO } from "@/app/agents/TripOrchestrator";
+import type { AgentTrace, PlanResult, SseEvent, TripInput } from "@/app/agents/types";
 
 export const dynamic = "force-dynamic";
 
@@ -7,59 +8,87 @@ interface PlanRequestBody {
   destination?: unknown;
   days?: unknown;
   vibe?: unknown;
+  startDate?: unknown;
 }
 
-export async function POST(request: Request): Promise<NextResponse> {
-  let body: PlanRequestBody;
-  try {
-    body = (await request.json()) as PlanRequestBody;
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON body" },
-      { status: 400 },
-    );
-  }
-
+function validate(body: PlanRequestBody): TripInput | { error: string } {
   const destination = typeof body.destination === "string" ? body.destination.trim() : "";
-  const daysRaw = body.days;
   const vibe = typeof body.vibe === "string" ? body.vibe.trim() : "";
+  const daysRaw = body.days;
+  const days =
+    typeof daysRaw === "number" && Number.isFinite(daysRaw) ? Math.floor(daysRaw) : NaN;
+  const startDate =
+    typeof body.startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.startDate)
+      ? body.startDate
+      : todayISO();
 
-  if (!destination || !vibe || typeof daysRaw !== "number" || !Number.isFinite(daysRaw) || daysRaw <= 0) {
-    return NextResponse.json(
-      { error: "Missing or invalid fields: destination (string), days (number > 0), vibe (string)" },
-      { status: 400 },
-    );
+  const missing: string[] = [];
+  if (!destination) missing.push("destination");
+  if (!vibe) missing.push("vibe");
+  if (!Number.isFinite(days) || days < 1) missing.push("days (must be >= 1)");
+
+  if (missing.length > 0) {
+    return { error: `Missing or invalid fields: ${missing.join(", ")}` };
+  }
+  return { destination, days, vibe, startDate };
+}
+
+export async function POST(request: Request): Promise<Response> {
+  let raw: PlanRequestBody;
+  try {
+    raw = (await request.json()) as PlanRequestBody;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const days = Math.floor(daysRaw);
-  const now = new Date().toISOString();
+  const v = validate(raw);
+  if ("error" in v) {
+    return NextResponse.json({ error: v.error }, { status: 400 });
+  }
+  const input = v;
 
-  const itineraryMarkdown = [
-    `# ${days}-Day ${vibe} Itinerary for ${destination}`,
-    "",
-    `_Stub itinerary — orchestrator is wired in Prompt 4._`,
-    "",
-    ...Array.from({ length: days }, (_, i) => `## Day ${i + 1}\n- TBD ${vibe.toLowerCase()} experience in ${destination}`),
-  ].join("\n");
+  const accept = request.headers.get("accept") ?? "";
+  const wantsSse = accept.includes("text/event-stream");
+  const orchestrator = new TripOrchestrator();
 
-  const result: PlanResult = {
-    destination,
-    days,
-    vibe,
-    itineraryMarkdown,
-    hotels: [],
-    restaurants: [],
-    activities: [],
-    traces: [
-      {
-        agent: "stub",
-        startedAt: now,
-        finishedAt: now,
-        durationMs: 0,
-        notes: "hardcoded response — orchestrator not yet wired",
-      },
-    ],
-  };
+  if (!wantsSse) {
+    const result = await orchestrator.run(input);
+    return NextResponse.json(result, { status: 200 });
+  }
 
-  return NextResponse.json(result, { status: 200 });
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (ev: SseEvent) => {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(ev)}\n\n`));
+      };
+
+      try {
+        const result: PlanResult = await orchestrator.run(input, {
+          onTrace: (trace: AgentTrace) => send({ type: "trace", trace }),
+          onContext: ({ weatherDays, contextChars }) =>
+            send({ type: "context", weatherDays, contextChars }),
+        });
+        // SSE mode: traces flow through the stream; final payload has empty traces.
+        const finalResult: PlanResult = { ...result, traces: [] };
+        send({ type: "done", result: finalResult });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        controller.enqueue(
+          encoder.encode(`data: ${JSON.stringify({ type: "error", error: msg })}\n\n`),
+        );
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
 }

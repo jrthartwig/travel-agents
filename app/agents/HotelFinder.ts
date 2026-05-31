@@ -1,19 +1,16 @@
-// STUB — implemented in Prompt 4
-import type { AgentResult, Pick, TripInput } from "./types";
+import { searchPlaces } from "@/.skills/foursquare-places/tools";
+import type { AgentContext, Pick } from "./types";
 
 export class HotelFinder {
-  async run(input: TripInput): Promise<AgentResult<Pick[]>> {
-    const now = new Date().toISOString();
-    return {
-      agent: "HotelFinder",
-      output: [],
-      trace: {
-        agent: "HotelFinder",
-        startedAt: now,
-        finishedAt: now,
-        durationMs: 0,
-        notes: `stub for ${input.destination}`,
-      },
-    };
+  async run(ctx: AgentContext): Promise<Pick[]> {
+    const places = await searchPlaces({ city: ctx.destination, category: "hotel", limit: 5 });
+    return places.slice(0, 3).map(
+      (p): Pick => ({
+        name: p.name,
+        why: p.categories[0] ?? "Hotel",
+        url: p.url ?? undefined,
+        address: p.address ?? undefined,
+      }),
+    );
   }
 }

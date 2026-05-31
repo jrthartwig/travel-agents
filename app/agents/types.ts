@@ -2,40 +2,55 @@ export interface TripInput {
   destination: string;
   days: number;
   vibe: string;
+  startDate: string; // YYYY-MM-DD
 }
 
 export interface Pick {
   name: string;
-  description: string;
+  why: string;
   url?: string;
-  bookingUrl?: string;
   address?: string;
-  tags?: string[];
-  meta?: Record<string, unknown>;
+  day?: number;
+  mealSlot?: string;
+  kind?: "sight" | "event";
 }
 
 export interface AgentTrace {
   agent: string;
-  startedAt: string;
-  finishedAt: string;
+  startedAt?: string;
+  finishedAt?: string;
   durationMs: number;
-  notes?: string;
+  summary?: string;
   error?: string;
 }
 
-export interface AgentResult<T = Pick[]> {
+export interface AgentResult {
   agent: string;
-  output: T;
-  trace: AgentTrace;
+  picks: Pick[];
+  trace?: AgentTrace;
 }
 
 export interface PlanResult {
-  destination: string;
-  days: number;
-  vibe: string;
-  itineraryMarkdown: string;
-  hotels: Pick[];
-  restaurants: Pick[];
-  activities: Pick[];
+  itinerary: string;
+  picks: {
+    hotel: Pick[];
+    restaurants: Pick[];
+    activities: Pick[];
+  };
   traces: AgentTrace[];
+}
+
+export type SseEvent =
+  | { type: "trace"; trace: AgentTrace }
+  | { type: "context"; weatherDays: number; contextChars: number }
+  | { type: "done"; result: PlanResult };
+
+import type { DestinationBrief } from "@/.skills/wikivoyage-context/tools";
+import type { DailyForecast } from "@/.skills/open-meteo-weather/tools";
+
+export interface AgentContext extends TripInput {
+  lat: number;
+  lng: number;
+  destinationBrief: DestinationBrief | null;
+  weather: DailyForecast[];
 }
