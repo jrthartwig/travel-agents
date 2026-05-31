@@ -30,6 +30,11 @@ export interface AgentResult {
   trace?: AgentTrace;
 }
 
+export interface SubAgentResult {
+  picks: Pick[];
+  toolCallCount: number;
+}
+
 export interface PlanResult {
   itinerary: string;
   picks: {

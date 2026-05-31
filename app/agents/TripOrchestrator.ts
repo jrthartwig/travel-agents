@@ -77,20 +77,25 @@ function summarize(agent: string, value: unknown): string {
 
 async function runSubagent(
   agent: string,
-  runFn: () => Promise<Pick[]>,
+  runFn: () => Promise<{ picks: Pick[]; toolCallCount: number }>,
   collected: AgentTrace[],
   onTrace?: (t: AgentTrace) => void,
+  expected?: number,
 ): Promise<Pick[]> {
   const startedAt = new Date().toISOString();
   const t0 = Date.now();
   try {
-    const picks = await runFn();
+    const { picks, toolCallCount } = await runFn();
+    const shortfall =
+      typeof expected === "number" && picks.length < expected
+        ? ` (expected ${expected})`
+        : "";
     const trace: AgentTrace = {
       agent,
       startedAt,
       finishedAt: new Date().toISOString(),
       durationMs: Math.max(1, Date.now() - t0),
-      summary: `${picks.length} picks`,
+      summary: `picks=${picks.length}${shortfall} · tools=${toolCallCount}`,
     };
     collected.push(trace);
     onTrace?.(trace);
@@ -166,18 +171,20 @@ export class TripOrchestrator {
     }
 
     const [hotelPicks, restaurantPicks, activityPicks] = await Promise.all([
-      runSubagent("HotelFinder", () => new HotelFinder().run(ctx), traces, opts.onTrace),
+      runSubagent("HotelFinder", () => new HotelFinder().run(ctx), traces, opts.onTrace, 1),
       runSubagent(
         "RestaurantFinder",
         () => new RestaurantFinder().run(ctx),
         traces,
         opts.onTrace,
+        input.days * 2,
       ),
       runSubagent(
         "ActivityFinder",
         () => new ActivityFinder().run(ctx),
         traces,
         opts.onTrace,
+        input.days * 2,
       ),
     ]);
 
