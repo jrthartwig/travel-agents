@@ -141,7 +141,7 @@ export class TripOrchestrator {
       getDestinationBrief({ city: input.destination }),
     ).catch(() => null);
     const weatherP = traced("open-meteo-weather", () =>
-      getForecast({ lat, lng, days: input.days }),
+      getForecast({ lat, lng, days: input.days, startDate: input.startDate }),
     ).catch((): DailyForecast[] => []);
     const [destinationBrief, weather] = await Promise.all([briefP, weatherP]);
 

@@ -5,6 +5,7 @@ export interface GetForecastInput {
   lat: number;
   lng: number;
   days: number;
+  startDate?: string; // YYYY-MM-DD; if provided, forecast spans [startDate, startDate+days-1]
 }
 
 export interface DailyForecast {
@@ -52,8 +53,14 @@ function describe(code: number): string {
   return WMO[code] ?? `WMO ${code}`;
 }
 
+function addDays(yyyymmdd: string, n: number): string {
+  const d = new Date(`${yyyymmdd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
 export async function getForecast(input: GetForecastInput): Promise<DailyForecast[]> {
-  const { lat, lng, days } = input;
+  const { lat, lng, days, startDate } = input;
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
     throw new Error(`getForecast called with invalid coords: lat=${lat} lng=${lng}`);
   }
@@ -63,13 +70,25 @@ export async function getForecast(input: GetForecastInput): Promise<DailyForecas
     latitude: String(lat),
     longitude: String(lng),
     daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weathercode",
-    forecast_days: String(forecastDays),
     timezone: "auto",
   });
+
+  if (startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+    params.set("start_date", startDate);
+    params.set("end_date", addDays(startDate, forecastDays - 1));
+  } else {
+    params.set("forecast_days", String(forecastDays));
+  }
+
   const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
 
   const res = await httpFetch(url, { method: "GET", headers: { Accept: "application/json" } });
   if (res.status !== 200) {
+    // Open-Meteo returns 400 when start_date is outside its supported range
+    // (more than ~92 days in the past or beyond the forecast horizon). Treat
+    // that as "no forecast available" so the itinerary still renders with
+    // dates derived from startDate alone.
+    if (startDate && res.status === 400) return [];
     throw new Error(`Open-Meteo forecast failed: ${res.status} ${res.body}`);
   }
 
@@ -101,6 +120,10 @@ export const tools: ToolDef[] = [
         lat: { type: "number" },
         lng: { type: "number" },
         days: { type: "integer", minimum: 1, maximum: 16 },
+        startDate: {
+          type: "string",
+          description: "Optional ISO date YYYY-MM-DD for the first day of the forecast",
+        },
       },
       required: ["lat", "lng", "days"],
     },
