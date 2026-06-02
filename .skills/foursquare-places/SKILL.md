@@ -1,9 +1,6 @@
 ---
 name: foursquare-places
 description: Search hotels, restaurants, and sights via the new Foursquare Places API
-when_to_use: When you need real venues with names, addresses, coordinates, and links — for HotelFinder, RestaurantFinder, and the sight-based portion of ActivityFinder.
-requires_env: [FOURSQUARE_API_KEY]
-kind: runtime
 ---
 
 # Foursquare Places (search)

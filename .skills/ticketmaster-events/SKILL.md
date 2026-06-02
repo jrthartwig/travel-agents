@@ -1,9 +1,6 @@
 ---
 name: ticketmaster-events
 description: Find live events (concerts, shows, sports) in a city via Ticketmaster Discovery v2
-when_to_use: When ActivityFinder needs date-bounded events with ticket purchase URLs.
-requires_env: [TICKETMASTER_API_KEY]
-kind: runtime
 ---
 
 # Ticketmaster Discovery v2 — events search

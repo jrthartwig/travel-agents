@@ -1,9 +1,6 @@
 ---
 name: wikivoyage-context
 description: Get a prose travel brief for a city via Wikivoyage REST API
-when_to_use: When the orchestrator wants a short overview + neighborhood list to seed itinerary intro text.
-requires_env: []
-kind: runtime
 ---
 
 # Wikivoyage destination brief

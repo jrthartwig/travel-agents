@@ -1,9 +1,6 @@
 ---
 name: agent-orchestration
 description: Guidance-only skill describing the orchestrator → sub-agent pattern used in this app
-when_to_use: Read at design time (build-time agents) and loaded as system-prompt context for the runtime TripOrchestrator. No tools.
-requires_env: []
-kind: runtime
 ---
 
 # Orchestrator → sub-agent pattern

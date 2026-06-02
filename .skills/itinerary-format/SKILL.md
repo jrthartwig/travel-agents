@@ -1,9 +1,6 @@
 ---
 name: itinerary-format
 description: Pure formatter that turns picks + weather + events into day-by-day Markdown
-when_to_use: After all sub-agents have returned. Produces the final itinerary string for the UI.
-requires_env: []
-kind: runtime
 ---
 
 # Itinerary formatter

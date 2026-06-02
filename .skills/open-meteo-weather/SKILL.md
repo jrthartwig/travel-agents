@@ -1,9 +1,6 @@
 ---
 name: open-meteo-weather
 description: Free, no-auth weather forecast via Open-Meteo
-when_to_use: When the orchestrator wants per-day weather to annotate itinerary days.
-requires_env: []
-kind: runtime
 ---
 
 # Open-Meteo daily forecast
