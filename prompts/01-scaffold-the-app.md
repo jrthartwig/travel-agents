@@ -1,7 +1,7 @@
 ## 1. Scaffold the app
 **Send to:** default GHCP agent
 
-I'm building a multi-agent travel itinerary app for a live demo. Help me scaffold it.
+I'm building a multi-agent travel itinerary app. Help me scaffold it.
 
 **Stack:** TypeScript, Next.js 15 (App Router), Tailwind, ESLint, npm. Local on port 3000. Bootstrap with:
 `npx create-next-app@latest . --typescript --app --tailwind --eslint --src-dir=false --import-alias="@/*" --use-npm --no-turbopack --yes`
